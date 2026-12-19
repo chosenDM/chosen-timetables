@@ -68,6 +68,7 @@ export default function PlatformAdminPage() {
   const [yearlyPrice, setYearlyPrice] = useState(1400);
   const [lifetimePrice, setLifetimePrice] = useState(5000);
   const [adminEmailsText, setAdminEmailsText] = useState("");
+  const [allowFreeAccess, setAllowFreeAccess] = useState(false);
 
   // Manual subscription grant modal
   const [grantSchool, setGrantSchool] = useState<SchoolRow | null>(null);
@@ -138,6 +139,7 @@ export default function PlatformAdminPage() {
       setYearlyPrice(Number(data.yearlyPriceKes) > 0 ? Number(data.yearlyPriceKes) : 1400);
       setLifetimePrice(Number(data.lifetimePriceKes) > 0 ? Number(data.lifetimePriceKes) : 5000);
       setAdminEmailsText(Array.isArray(data.adminEmails) ? data.adminEmails.join(", ") : "");
+      setAllowFreeAccess(data.allowFreeAccess === true);
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Failed to load settings");
     }
@@ -248,6 +250,7 @@ export default function PlatformAdminPage() {
         yearlyPriceKes: yearlyPrice,
         lifetimePriceKes: lifetimePrice,
         monthlyPriceKes: termlyPrice,
+        allowFreeAccess,
         adminEmails: adminEmailsText
           .split(",")
           .map((e) => e.trim().toLowerCase())
@@ -261,6 +264,9 @@ export default function PlatformAdminPage() {
       setWebhookMasked(data.paystackWebhookSecretMasked);
       setSecretKey("");
       setWebhookSecret("");
+      if (typeof data.allowFreeAccess === "boolean") {
+        setAllowFreeAccess(data.allowFreeAccess);
+      }
       toast.success("Settings saved (secrets masked)");
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Save failed");
@@ -606,7 +612,59 @@ export default function PlatformAdminPage() {
 
         {/* Settings tab */}
         {tab === "settings" && (
-          <form onSubmit={handleSaveSettings} className="bg-white rounded-xl border p-6 max-w-xl space-y-4">
+          <>
+          {/* Global free access switch */}
+          <div className="mb-6 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <h3 className="text-base font-semibold text-slate-900">Allow free access</h3>
+                <p className="text-sm text-slate-600 mt-1 max-w-xl">
+                  When enabled, every school can generate and download timetables without paying.
+                  When disabled, the normal trial limit and paid plans apply again.
+                </p>
+                <p className={`text-xs font-medium mt-2 ${allowFreeAccess ? "text-emerald-700" : "text-slate-500"}`}>
+                  Status: {allowFreeAccess ? "ON — platform is free for everyone" : "OFF — payment required for full downloads"}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={async () => {
+                  const next = !allowFreeAccess;
+                  setAllowFreeAccess(next);
+                  setSavingSettings(true);
+                  try {
+                    const fn = httpsCallable(functions, "updatePlatformSettings");
+                    const res = await fn({ allowFreeAccess: next });
+                    const data = res.data as { allowFreeAccess?: boolean };
+                    if (typeof data.allowFreeAccess === "boolean") {
+                      setAllowFreeAccess(data.allowFreeAccess);
+                    }
+                    toast.success(next ? "Free access enabled for all users" : "Free access disabled — paid rules restored");
+                  } catch (err: unknown) {
+                    setAllowFreeAccess(!next);
+                    toast.error(err instanceof Error ? err.message : "Failed to update free access");
+                  } finally {
+                    setSavingSettings(false);
+                  }
+                }}
+                disabled={savingSettings}
+                className={`relative inline-flex h-8 w-14 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-60 ${
+                  allowFreeAccess ? "bg-emerald-600 focus:ring-emerald-500" : "bg-slate-300 focus:ring-slate-400"
+                }`}
+                role="switch"
+                aria-checked={allowFreeAccess}
+                aria-label="Allow free access"
+              >
+                <span
+                  className={`pointer-events-none inline-block h-7 w-7 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    allowFreeAccess ? "translate-x-6" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+<form onSubmit={handleSaveSettings} className="bg-white rounded-xl border p-6 max-w-xl space-y-4">
             <h2 className="font-semibold text-lg">Integration keys</h2>
             <p className="text-xs text-slate-500">
               Secrets are stored server-side and returned masked only. Leave secret fields blank to keep existing values.
@@ -695,6 +753,7 @@ export default function PlatformAdminPage() {
               {savingSettings ? "Saving…" : "Save settings"}
             </button>
           </form>
+          </>
         )}
 
         {/* Audit tab */}

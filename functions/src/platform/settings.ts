@@ -33,7 +33,7 @@ export const getPlatformSettings = onCall({ cors: true }, async (request) => {
     termlyPriceKes: data.termlyPriceKes ?? 500,
     yearlyPriceKes: data.yearlyPriceKes ?? 1400,
     lifetimePriceKes: data.lifetimePriceKes ?? 5000,
-    lifetimePriceKes: data.lifetimePriceKes ?? 5000,
+    allowFreeAccess: data.allowFreeAccess === true,
     updatedAt: data.updatedAt || null,
   };
 });
@@ -53,6 +53,7 @@ export const updatePlatformSettings = onCall({ cors: true }, async (request) => 
     lifetimePriceKes?: number;
     termlyPriceKes?: number;
     yearlyPriceKes?: number;
+    allowFreeAccess?: boolean;
   };
 
   const db = admin.firestore();
@@ -95,6 +96,9 @@ export const updatePlatformSettings = onCall({ cors: true }, async (request) => 
   if (input.lifetimePriceKes !== undefined && Number(input.lifetimePriceKes) > 0) {
     update.lifetimePriceKes = Number(input.lifetimePriceKes);
   }
+  if (input.allowFreeAccess !== undefined) {
+    update.allowFreeAccess = input.allowFreeAccess === true;
+  }
 
   await ref.set({ ...existing, ...update }, { merge: true });
 
@@ -117,6 +121,7 @@ export const updatePlatformSettings = onCall({ cors: true }, async (request) => 
     adminUids: after.adminUids || [],
     monthlyPriceKes: after.monthlyPriceKes ?? 200,
     lifetimePriceKes: after.lifetimePriceKes ?? 3000,
+    allowFreeAccess: after.allowFreeAccess === true,
   };
 });
 
@@ -148,5 +153,6 @@ export const getPublicPlans = onCall({ cors: true }, async () => {
     termlyPriceKes: Number(data.termlyPriceKes) > 0 ? Number(data.termlyPriceKes) : 500,
     yearlyPriceKes: Number(data.yearlyPriceKes) > 0 ? Number(data.yearlyPriceKes) : 1400,
     lifetimePriceKes: Number(data.lifetimePriceKes) > 0 ? Number(data.lifetimePriceKes) : 5000,
+    allowFreeAccess: data.allowFreeAccess === true,
   };
 });

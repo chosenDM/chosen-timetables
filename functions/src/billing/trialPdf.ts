@@ -59,6 +59,17 @@ export const requestClassPdfDownload = onCall(async (request) => {
     throw new HttpsError("failed-precondition", "School account is suspended");
   }
 
+  // Global platform free-access switch (owner dashboard)
+  const platformSnap = await db.doc("platform/settings").get();
+  const platform = platformSnap.data() || {};
+  if (platform.allowFreeAccess === true) {
+    return {
+      allowed: true,
+      reason: "platform_free_access",
+      remainingFree: null,
+    };
+  }
+
   const paid = isPaidPlan(school.plan, school.paymentStatus);
   if (paid) {
     return {
